@@ -86,6 +86,17 @@ public class PortabilityOperation {
         changeStatus(OperationStatus.PENDING);
     }
 
+    /** The Central confirmed the portability. */
+    public void markConfirmed() {
+        changeStatus(OperationStatus.CONFIRMED);
+    }
+
+    /** The Central rejected the portability; its reason is kept so the user can see it. */
+    public void markRejected(String reason) {
+        this.failureReason = reason;
+        changeStatus(OperationStatus.REJECTED);
+    }
+
     /** The Central definitely did not register the request. */
     public void markFailed(String reason) {
         this.failureReason = reason;

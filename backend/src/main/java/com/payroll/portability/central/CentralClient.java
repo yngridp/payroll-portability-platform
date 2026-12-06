@@ -5,12 +5,14 @@ import com.payroll.portability.central.dto.CentralAuthorizationResponse;
 import com.payroll.portability.central.dto.CentralInstallment;
 import com.payroll.portability.central.dto.CentralPortabilityRequest;
 import com.payroll.portability.central.dto.CentralPortabilityResponse;
+import com.payroll.portability.central.dto.CentralPortabilityStatusResponse;
 import java.net.ConnectException;
 import java.net.UnknownHostException;
 import java.net.http.HttpConnectTimeoutException;
 import java.util.List;
 import java.util.function.Supplier;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
@@ -79,6 +81,35 @@ public class CentralClient {
             throw new CentralIntegrationException("Central accepted the portability without a protocol");
         }
         return response.protocolo();
+    }
+
+    /**
+     * Asks the Central for the outcome of a protocol it gave us: 204 means still pending, 200 carries the
+     * decision, 404 means the Central does not know the protocol (see {@link PortabilityStatusResult.Outcome}).
+     */
+    public PortabilityStatusResult getPortabilityStatus(String protocol) {
+        return execute(() -> {
+            ResponseEntity<CentralPortabilityStatusResponse> response;
+            try {
+                response = restClient.get()
+                        .uri("/operacoes-portabilidade/{protocol}", protocol)
+                        .retrieve()
+                        .toEntity(CentralPortabilityStatusResponse.class);
+            } catch (HttpClientErrorException.NotFound ex) {
+                return PortabilityStatusResult.of(PortabilityStatusResult.Outcome.UNKNOWN_PROTOCOL);
+            }
+
+            CentralPortabilityStatusResponse body = response.getBody();
+            if (response.getStatusCode().value() == 204 || body == null) {
+                return PortabilityStatusResult.of(PortabilityStatusResult.Outcome.PENDING);
+            }
+            return switch (body.status() == null ? "" : body.status()) {
+                case "CONFIRMADA" -> PortabilityStatusResult.of(PortabilityStatusResult.Outcome.CONFIRMED);
+                case "REJEITADA" -> new PortabilityStatusResult(
+                        PortabilityStatusResult.Outcome.REJECTED, body.motivoRejeicao());
+                default -> throw new CentralIntegrationException("Unknown portability status: " + body.status());
+            };
+        });
     }
 
     /**

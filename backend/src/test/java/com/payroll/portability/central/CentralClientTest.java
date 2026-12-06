@@ -212,6 +212,67 @@ class CentralClientTest {
     }
 
     @Test
+    void statusIsPendingWhileTheCentralAnswersNoContent() {
+        server.expect(requestTo(BASE_URL + "/operacoes-portabilidade/proto-1"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withStatus(HttpStatus.NO_CONTENT).header("Retry-After", "2"));
+
+        assertThat(centralClient.getPortabilityStatus("proto-1").outcome())
+                .isEqualTo(PortabilityStatusResult.Outcome.PENDING);
+    }
+
+    @Test
+    void statusConfirmed() {
+        server.expect(requestTo(BASE_URL + "/operacoes-portabilidade/proto-1"))
+                .andRespond(withStatus(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"status\":\"CONFIRMADA\",\"motivoRejeicao\":null}"));
+
+        assertThat(centralClient.getPortabilityStatus("proto-1").outcome())
+                .isEqualTo(PortabilityStatusResult.Outcome.CONFIRMED);
+    }
+
+    @Test
+    void statusRejectedCarriesTheReason() {
+        server.expect(requestTo(BASE_URL + "/operacoes-portabilidade/proto-1"))
+                .andRespond(withStatus(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"status\":\"REJEITADA\",\"motivoRejeicao\":\"Beneficiário atingiu o limite de margem consignável\"}"));
+
+        PortabilityStatusResult result = centralClient.getPortabilityStatus("proto-1");
+
+        assertThat(result.outcome()).isEqualTo(PortabilityStatusResult.Outcome.REJECTED);
+        assertThat(result.rejectionReason()).isEqualTo("Beneficiário atingiu o limite de margem consignável");
+    }
+
+    @Test
+    void statusUnknownProtocolIsNotAnError() {
+        server.expect(requestTo(BASE_URL + "/operacoes-portabilidade/proto-1"))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND).contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"erro\":\"Protocolo não encontrado\"}"));
+
+        assertThat(centralClient.getPortabilityStatus("proto-1").outcome())
+                .isEqualTo(PortabilityStatusResult.Outcome.UNKNOWN_PROTOCOL);
+    }
+
+    @Test
+    void statusWithUnexpectedValueIsAnIntegrationError() {
+        server.expect(requestTo(BASE_URL + "/operacoes-portabilidade/proto-1"))
+                .andRespond(withStatus(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"status\":\"SOMETHING_NEW\"}"));
+
+        assertThatThrownBy(() -> centralClient.getPortabilityStatus("proto-1"))
+                .isInstanceOf(CentralIntegrationException.class);
+    }
+
+    @Test
+    void statusWhenCentralIsDownIsUnavailable() {
+        server.expect(requestTo(BASE_URL + "/operacoes-portabilidade/proto-1"))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+
+        assertThatThrownBy(() -> centralClient.getPortabilityStatus("proto-1"))
+                .isInstanceOf(CentralUnavailableException.class);
+    }
+
+    @Test
     void getScheduleReturnsEmptyListForUnknownBeneficiary() {
         server.expect(requestTo(BASE_URL + "/beneficiarios/UNKNOWN/agenda"))
                 .andRespond(withStatus(HttpStatus.OK).contentType(MediaType.APPLICATION_JSON).body("[]"));

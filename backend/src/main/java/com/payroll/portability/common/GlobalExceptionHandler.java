@@ -5,6 +5,7 @@ import com.payroll.portability.central.CentralIntegrationException;
 import com.payroll.portability.central.CentralUnavailableException;
 import com.payroll.portability.operation.IdempotencyKeyReuseException;
 import com.payroll.portability.operation.InstallmentsNotEligibleException;
+import com.payroll.portability.operation.OperationNotFoundException;
 import com.payroll.portability.operation.OperationStatus;
 import com.payroll.portability.operation.PortabilityOperation;
 import com.payroll.portability.operation.PortabilitySubmissionException;
@@ -68,6 +69,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setProperty("operationId", operation.getId());
         problem.setProperty("operationStatus", operation.getStatus());
         return problem;
+    }
+
+    @ExceptionHandler(OperationNotFoundException.class)
+    public ProblemDetail handleOperationNotFound(OperationNotFoundException ex) {
+        return problem(HttpStatus.NOT_FOUND, "Operation not found", ex.getMessage());
     }
 
     @ExceptionHandler(CentralUnavailableException.class)

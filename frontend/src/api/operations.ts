@@ -45,3 +45,8 @@ export function createOperation(idempotencyKey: string, request: CreateOperation
     body: JSON.stringify(request),
   })
 }
+
+/** Returns the operation; while it is PENDING the backend refreshes its status from the Central first. */
+export function getOperation(id: string): Promise<Operation> {
+  return apiRequest<Operation>(`/api/portability-operations/${id}`)
+}

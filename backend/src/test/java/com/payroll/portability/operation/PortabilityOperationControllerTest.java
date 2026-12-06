@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -15,6 +16,7 @@ import com.payroll.portability.operation.PortabilityService.SubmissionResult;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -36,6 +38,35 @@ class PortabilityOperationControllerTest {
 
     @MockitoBean
     private PortabilityService portabilityService;
+
+    @MockitoBean
+    private OperationTrackingService trackingService;
+
+    @Test
+    void getReturnsTheTrackedOperation() throws Exception {
+        PortabilityOperation operation = operation();
+        operation.markPending("proto-1");
+        operation.markConfirmed();
+        when(trackingService.getOperation(operation.getId())).thenReturn(operation);
+
+        mockMvc.perform(get("/api/portability-operations/" + operation.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.protocol").value("proto-1"));
+    }
+
+    @Test
+    void getReturns404WhenOperationDoesNotExist() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(trackingService.getOperation(id)).thenThrow(new OperationNotFoundException(id));
+
+        mockMvc.perform(get("/api/portability-operations/" + id)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void getReturns400WhenIdIsNotAUuid() throws Exception {
+        mockMvc.perform(get("/api/portability-operations/not-a-uuid")).andExpect(status().isBadRequest());
+    }
 
     @Test
     void returns202WhenOperationIsCreated() throws Exception {

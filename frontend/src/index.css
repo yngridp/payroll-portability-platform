@@ -246,6 +246,12 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
 .selection-summary {
   margin: 12px 0 0;
   font-weight: 600;

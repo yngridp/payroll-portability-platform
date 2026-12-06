@@ -35,6 +35,15 @@ function App() {
     setScheduleVersion((version) => version + 1) // ported installments are no longer available
   }
 
+  function handleOperationUpdated(updated: Operation) {
+    if (operation?.id !== updated.id) return // the user already moved on to another request
+    setOperation(updated)
+    // A rejected or failed operation releases its installments: reload the schedule to show them again.
+    if (updated.status !== operation.status && (updated.status === 'REJECTED' || updated.status === 'FAILED')) {
+      setScheduleVersion((version) => version + 1)
+    }
+  }
+
   function handleNewRequest() {
     setOperation(null)
     setScheduleVersion((version) => version + 1)
@@ -60,7 +69,13 @@ function App() {
         />
       )}
 
-      {authorization && operation && <OperationSummary operation={operation} onNewRequest={handleNewRequest} />}
+      {authorization && operation && (
+        <OperationSummary
+          operation={operation}
+          onOperationUpdated={handleOperationUpdated}
+          onNewRequest={handleNewRequest}
+        />
+      )}
 
       {authorization && !operation && selectedInstallmentIds.length > 0 && (
         <PortabilityForm

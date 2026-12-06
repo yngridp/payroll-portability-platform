@@ -7,6 +7,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import java.util.UUID;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -20,9 +23,18 @@ public class PortabilityOperationController {
     static final String IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
 
     private final PortabilityService portabilityService;
+    private final OperationTrackingService trackingService;
 
-    public PortabilityOperationController(PortabilityService portabilityService) {
+    public PortabilityOperationController(PortabilityService portabilityService,
+                                          OperationTrackingService trackingService) {
         this.portabilityService = portabilityService;
+        this.trackingService = trackingService;
+    }
+
+    /** Returns the operation; while it is PENDING the status is refreshed from the Central first. */
+    @GetMapping("/{id}")
+    public OperationResponse getOperation(@PathVariable UUID id) {
+        return OperationResponse.from(trackingService.getOperation(id));
     }
 
     /**
