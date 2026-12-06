@@ -2,6 +2,8 @@ package com.payroll.portability.central;
 
 import com.payroll.portability.central.dto.CentralAuthorizationRequest;
 import com.payroll.portability.central.dto.CentralAuthorizationResponse;
+import com.payroll.portability.central.dto.CentralInstallment;
+import java.util.List;
 import java.util.function.Supplier;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -41,6 +43,19 @@ public class CentralClient {
             throw new CentralIntegrationException("Central returned an authorization without an id");
         }
         return response.autorizacaoId();
+    }
+
+    /**
+     * Returns the future discount schedule of a beneficiary. The Central answers an empty list
+     * for unknown beneficiaries.
+     */
+    public List<CentralInstallment> getSchedule(String beneficiaryId) {
+        CentralInstallment[] installments = execute(() -> restClient.get()
+                .uri("/beneficiarios/{beneficiaryId}/agenda", beneficiaryId)
+                .retrieve()
+                .body(CentralInstallment[].class));
+
+        return installments == null ? List.of() : List.of(installments);
     }
 
     /**

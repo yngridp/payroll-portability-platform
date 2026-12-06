@@ -1,5 +1,6 @@
 package com.payroll.portability.common;
 
+import com.payroll.portability.authorization.BeneficiaryNotAuthorizedException;
 import com.payroll.portability.central.CentralIntegrationException;
 import com.payroll.portability.central.CentralUnavailableException;
 import java.util.List;
@@ -24,6 +25,11 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(BeneficiaryNotAuthorizedException.class)
+    public ProblemDetail handleNotAuthorized(BeneficiaryNotAuthorizedException ex) {
+        return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Beneficiary not authorized", ex.getMessage());
+    }
 
     @ExceptionHandler(CentralUnavailableException.class)
     public ProblemDetail handleCentralUnavailable(CentralUnavailableException ex) {

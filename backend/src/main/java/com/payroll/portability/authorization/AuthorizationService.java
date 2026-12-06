@@ -1,7 +1,7 @@
 package com.payroll.portability.authorization;
 
 import com.payroll.portability.central.CentralClient;
-import java.util.Locale;
+import com.payroll.portability.common.BeneficiaryIds;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
@@ -21,7 +21,7 @@ public class AuthorizationService {
      * exists it is returned as is, without calling the Central again.
      */
     public AuthorizationResult authorize(String rawBeneficiaryId) {
-        String beneficiaryId = normalize(rawBeneficiaryId);
+        String beneficiaryId = BeneficiaryIds.normalize(rawBeneficiaryId);
 
         var existing = repository.findByBeneficiaryId(beneficiaryId);
         if (existing.isPresent()) {
@@ -42,10 +42,13 @@ public class AuthorizationService {
     }
 
     /**
-     * Beneficiary ids are case-insensitive for the user (e.g. "ben001"), but the Central uses upper case.
+     * Guards features that require the beneficiary opt-in.
+     *
+     * @throws BeneficiaryNotAuthorizedException when there is no authorization for the beneficiary
      */
-    static String normalize(String beneficiaryId) {
-        return beneficiaryId.trim().toUpperCase(Locale.ROOT);
+    public BeneficiaryAuthorization requireAuthorization(String beneficiaryId) {
+        return repository.findByBeneficiaryId(beneficiaryId)
+                .orElseThrow(() -> new BeneficiaryNotAuthorizedException(beneficiaryId));
     }
 
     public record AuthorizationResult(BeneficiaryAuthorization authorization, boolean created) {
