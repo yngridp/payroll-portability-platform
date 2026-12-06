@@ -51,6 +51,15 @@ public class AuthorizationService {
                 .orElseThrow(() -> new BeneficiaryNotAuthorizedException(beneficiaryId));
     }
 
+    /**
+     * Same as {@link #requireAuthorization(String)}, but locks the authorization row until the current
+     * transaction ends. Used to serialize concurrent portability requests of the same beneficiary.
+     */
+    public BeneficiaryAuthorization lockAuthorization(String beneficiaryId) {
+        return repository.findByBeneficiaryIdForUpdate(beneficiaryId)
+                .orElseThrow(() -> new BeneficiaryNotAuthorizedException(beneficiaryId));
+    }
+
     public record AuthorizationResult(BeneficiaryAuthorization authorization, boolean created) {
     }
 }

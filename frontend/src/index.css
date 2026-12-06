@@ -193,6 +193,59 @@ button:disabled {
   color: var(--muted);
 }
 
+.badge + .badge {
+  margin-left: 6px;
+}
+
+.badge-status-requested,
+.badge-status-pending,
+.badge-status-uncertain {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.badge-status-confirmed {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.badge-status-rejected,
+.badge-status-failed {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.account-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.account-fields legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0 0 16px;
+}
+
+.details dt {
+  color: var(--muted);
+}
+
+.details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .selection-summary {
   margin: 12px 0 0;
   font-weight: 600;

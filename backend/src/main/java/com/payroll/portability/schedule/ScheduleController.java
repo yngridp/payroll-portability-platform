@@ -1,6 +1,5 @@
 package com.payroll.portability.schedule;
 
-import com.payroll.portability.common.BeneficiaryIds;
 import com.payroll.portability.schedule.dto.ScheduleResponse;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,7 +18,6 @@ public class ScheduleController {
 
     @GetMapping
     public ScheduleResponse getSchedule(@PathVariable String beneficiaryId) {
-        var installments = scheduleService.getSchedule(beneficiaryId);
-        return ScheduleResponse.of(BeneficiaryIds.normalize(beneficiaryId), installments);
+        return ScheduleResponse.from(scheduleService.getSchedule(beneficiaryId));
     }
 }

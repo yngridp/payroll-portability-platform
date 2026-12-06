@@ -1,16 +1,23 @@
 import { useCallback, useState } from 'react'
 import type { Authorization } from './api/authorizations'
+import type { Operation } from './api/operations'
 import type { Installment } from './api/schedule'
 import { AuthorizationForm } from './components/AuthorizationForm'
+import { OperationSummary } from './components/OperationSummary'
+import { PortabilityForm } from './components/PortabilityForm'
 import { ScheduleTable } from './components/ScheduleTable'
 
 function App() {
   const [authorization, setAuthorization] = useState<Authorization | null>(null)
   const [selectedInstallmentIds, setSelectedInstallmentIds] = useState<string[]>([])
+  const [operation, setOperation] = useState<Operation | null>(null)
+  // Changing this value remounts the schedule, forcing a fresh load (e.g. after a portability request).
+  const [scheduleVersion, setScheduleVersion] = useState(0)
 
   function handleAuthorized(newAuthorization: Authorization) {
-    // A different beneficiary never inherits the previous selection.
+    // A different beneficiary never inherits the previous selection or operation.
     setSelectedInstallmentIds([])
+    setOperation(null)
     setAuthorization(newAuthorization)
   }
 
@@ -21,6 +28,17 @@ function App() {
     )
     setSelectedInstallmentIds((selected) => selected.filter((id) => eligibleIds.has(id)))
   }, [])
+
+  function handleOperationCreated(created: Operation) {
+    setOperation(created)
+    setSelectedInstallmentIds([])
+    setScheduleVersion((version) => version + 1) // ported installments are no longer available
+  }
+
+  function handleNewRequest() {
+    setOperation(null)
+    setScheduleVersion((version) => version + 1)
+  }
 
   return (
     <main className="app">
@@ -33,11 +51,22 @@ function App() {
 
       {authorization && (
         <ScheduleTable
-          key={authorization.beneficiaryId}
+          key={`${authorization.beneficiaryId}-${scheduleVersion}`}
           beneficiaryId={authorization.beneficiaryId}
           selectedIds={selectedInstallmentIds}
           onSelectionChange={setSelectedInstallmentIds}
           onInstallmentsLoaded={handleInstallmentsLoaded}
+          selectionDisabled={operation !== null}
+        />
+      )}
+
+      {authorization && operation && <OperationSummary operation={operation} onNewRequest={handleNewRequest} />}
+
+      {authorization && !operation && selectedInstallmentIds.length > 0 && (
+        <PortabilityForm
+          beneficiaryId={authorization.beneficiaryId}
+          selectedIds={selectedInstallmentIds}
+          onOperationCreated={handleOperationCreated}
         />
       )}
     </main>

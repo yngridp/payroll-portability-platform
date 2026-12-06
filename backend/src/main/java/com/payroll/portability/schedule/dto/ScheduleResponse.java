@@ -1,5 +1,6 @@
 package com.payroll.portability.schedule.dto;
 
+import com.payroll.portability.schedule.BeneficiarySchedule;
 import com.payroll.portability.schedule.Installment;
 import com.payroll.portability.schedule.InstallmentStatus;
 import java.math.BigDecimal;
@@ -8,8 +9,12 @@ import java.util.List;
 
 public record ScheduleResponse(String beneficiaryId, List<InstallmentResponse> installments) {
 
-    public static ScheduleResponse of(String beneficiaryId, List<Installment> installments) {
-        return new ScheduleResponse(beneficiaryId, installments.stream().map(InstallmentResponse::from).toList());
+    public static ScheduleResponse from(BeneficiarySchedule schedule) {
+        return new ScheduleResponse(
+                schedule.beneficiaryId(),
+                schedule.installments().stream()
+                        .map(installment -> InstallmentResponse.from(installment, schedule.isAvailable(installment)))
+                        .toList());
     }
 
     public record InstallmentResponse(
@@ -20,14 +25,14 @@ public record ScheduleResponse(String beneficiaryId, List<InstallmentResponse> i
             InstallmentStatus status,
             boolean availableForPortability) {
 
-        static InstallmentResponse from(Installment installment) {
+        static InstallmentResponse from(Installment installment, boolean availableForPortability) {
             return new InstallmentResponse(
                     installment.installmentId(),
                     installment.agreementId(),
                     installment.amount(),
                     installment.discountDate(),
                     installment.status(),
-                    installment.isOpen());
+                    availableForPortability);
         }
     }
 }

@@ -9,6 +9,8 @@ interface ScheduleTableProps {
   onSelectionChange: (selectedIds: string[]) => void
   /** Called after every (re)load, so the parent can drop selections that are no longer valid. */
   onInstallmentsLoaded: (installments: Installment[]) => void
+  /** Locks the checkboxes while an operation is being shown. */
+  selectionDisabled?: boolean
 }
 
 const STATUS_LABELS: Record<Installment['status'], string> = {
@@ -21,6 +23,7 @@ export function ScheduleTable({
   selectedIds,
   onSelectionChange,
   onInstallmentsLoaded,
+  selectionDisabled = false,
 }: ScheduleTableProps) {
   const [installments, setInstallments] = useState<Installment[]>([])
   const [loading, setLoading] = useState(true)
@@ -106,7 +109,7 @@ export function ScheduleTable({
                       type="checkbox"
                       aria-label={`Select installment ${installment.installmentId}`}
                       checked={selectedIds.includes(installment.installmentId)}
-                      disabled={!installment.availableForPortability}
+                      disabled={selectionDisabled || !installment.availableForPortability}
                       onChange={() => toggle(installment.installmentId)}
                     />
                   </td>
@@ -118,6 +121,9 @@ export function ScheduleTable({
                     <span className={`badge badge-${installment.status.toLowerCase()}`}>
                       {STATUS_LABELS[installment.status]}
                     </span>
+                    {installment.status === 'OPEN' && !installment.availableForPortability && (
+                      <span className="badge badge-unknown">In portability</span>
+                    )}
                   </td>
                 </tr>
               ))}

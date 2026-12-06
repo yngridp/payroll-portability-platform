@@ -4,18 +4,22 @@
 export class ApiError extends Error {
   readonly status: number
   readonly title: string
+  /** Extra ProblemDetail properties (e.g. operationId, installmentIds). */
+  readonly properties: Record<string, unknown>
 
-  constructor(status: number, title: string, detail: string) {
+  constructor(status: number, title: string, detail: string, properties: Record<string, unknown> = {}) {
     super(detail)
     this.name = 'ApiError'
     this.status = status
     this.title = title
+    this.properties = properties
   }
 }
 
 interface ProblemDetail {
   title?: string
   detail?: string
+  [property: string]: unknown
 }
 
 /**
@@ -36,11 +40,12 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   const body = parseJson(await response.text())
 
   if (!response.ok) {
-    const problem = (body ?? {}) as ProblemDetail
+    const { title, detail, ...properties } = (body ?? {}) as ProblemDetail
     throw new ApiError(
       response.status,
-      problem.title ?? 'Request failed',
-      problem.detail ?? `The server answered with status ${response.status}.`,
+      title ?? 'Request failed',
+      detail ?? `The server answered with status ${response.status}.`,
+      properties,
     )
   }
   return body as T

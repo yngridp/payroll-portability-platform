@@ -3,6 +3,11 @@ package com.payroll.portability.central;
 import com.payroll.portability.central.dto.CentralAuthorizationRequest;
 import com.payroll.portability.central.dto.CentralAuthorizationResponse;
 import com.payroll.portability.central.dto.CentralInstallment;
+import com.payroll.portability.central.dto.CentralPortabilityRequest;
+import com.payroll.portability.central.dto.CentralPortabilityResponse;
+import java.net.ConnectException;
+import java.net.UnknownHostException;
+import java.net.http.HttpConnectTimeoutException;
 import java.util.List;
 import java.util.function.Supplier;
 import org.springframework.http.MediaType;
@@ -59,18 +64,52 @@ public class CentralClient {
     }
 
     /**
+     * Submits a portability request and returns the protocol used to follow its status.
+     * Only the beneficiary id is sent, exactly as the Central contract defines.
+     */
+    public String submitPortability(String beneficiaryId) {
+        CentralPortabilityResponse response = execute(() -> restClient.post()
+                .uri("/operacoes-portabilidade")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new CentralPortabilityRequest(beneficiaryId))
+                .retrieve()
+                .body(CentralPortabilityResponse.class));
+
+        if (response == null || response.protocolo() == null || response.protocolo().isBlank()) {
+            throw new CentralIntegrationException("Central accepted the portability without a protocol");
+        }
+        return response.protocolo();
+    }
+
+    /**
      * Translates transport and HTTP errors into the two failure types the application handles.
      */
     private <T> T execute(Supplier<T> call) {
         try {
             return call.get();
-        } catch (ResourceAccessException | HttpServerErrorException ex) {
-            throw new CentralUnavailableException("Central de Convênios is unavailable", ex);
+        } catch (ResourceAccessException ex) {
+            // Only a connection that was never established proves the Central saw nothing.
+            throw new CentralUnavailableException("Central de Convênios is unavailable", ex, !neverConnected(ex));
+        } catch (HttpServerErrorException ex) {
+            // 503 is the Central explicitly saying "not processed"; any other 5xx leaves the outcome open.
+            boolean explicitRefusal = ex.getStatusCode().value() == 503;
+            throw new CentralUnavailableException("Central de Convênios is unavailable", ex, !explicitRefusal);
         } catch (HttpClientErrorException ex) {
             throw new CentralIntegrationException(
                     "Central de Convênios rejected the request with status " + ex.getStatusCode().value(), ex);
         } catch (RestClientException ex) {
             throw new CentralIntegrationException("Unexpected response from Central de Convênios", ex);
         }
+    }
+
+    /** True when the failure happened while connecting, before any byte of the request was sent. */
+    private static boolean neverConnected(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConnectException || cause instanceof UnknownHostException
+                    || cause instanceof HttpConnectTimeoutException) {
+                return true;
+            }
+        }
+        return false;
     }
 }

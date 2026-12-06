@@ -10,6 +10,7 @@ import com.payroll.portability.central.CentralUnavailableException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -27,7 +28,7 @@ class ScheduleControllerTest {
 
     @Test
     void returnsScheduleWithAvailability() throws Exception {
-        when(scheduleService.getSchedule("BEN001")).thenReturn(List.of(new Installment(
+        when(scheduleService.getSchedule("BEN001")).thenReturn(schedule(Set.of(), new Installment(
                 "P001", "CONV01", new BigDecimal("150.00"), LocalDate.of(2026, 1, 10), InstallmentStatus.OPEN)));
 
         mockMvc.perform(get("/api/beneficiaries/BEN001/schedule"))
@@ -42,12 +43,23 @@ class ScheduleControllerTest {
 
     @Test
     void unknownStatusIsNotAvailableForPortability() throws Exception {
-        when(scheduleService.getSchedule("BEN001")).thenReturn(List.of(new Installment(
+        when(scheduleService.getSchedule("BEN001")).thenReturn(schedule(Set.of(), new Installment(
                 "P003", "CONV01", new BigDecimal("99.90"), LocalDate.of(2026, 3, 10), InstallmentStatus.UNKNOWN)));
 
         mockMvc.perform(get("/api/beneficiaries/BEN001/schedule"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.installments[0].status").value("UNKNOWN"))
+                .andExpect(jsonPath("$.installments[0].availableForPortability").value(false));
+    }
+
+    @Test
+    void reservedInstallmentIsNotAvailableForPortability() throws Exception {
+        when(scheduleService.getSchedule("BEN001")).thenReturn(schedule(Set.of("P001"), new Installment(
+                "P001", "CONV01", new BigDecimal("150.00"), LocalDate.of(2026, 1, 10), InstallmentStatus.OPEN)));
+
+        mockMvc.perform(get("/api/beneficiaries/BEN001/schedule"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.installments[0].status").value("OPEN"))
                 .andExpect(jsonPath("$.installments[0].availableForPortability").value(false));
     }
 
@@ -66,5 +78,9 @@ class ScheduleControllerTest {
 
         mockMvc.perform(get("/api/beneficiaries/BEN001/schedule"))
                 .andExpect(status().isServiceUnavailable());
+    }
+
+    private static BeneficiarySchedule schedule(Set<String> reservedIds, Installment... installments) {
+        return new BeneficiarySchedule("BEN001", List.of(installments), reservedIds);
     }
 }

@@ -11,6 +11,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import com.payroll.portability.central.dto.CentralInstallment;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.time.LocalDate;
 import java.util.List;
@@ -142,6 +143,72 @@ class CentralClientTest {
 
         assertThatThrownBy(() -> centralClient.getSchedule("BEN001"))
                 .isInstanceOf(CentralUnavailableException.class);
+    }
+
+    @Test
+    void submitPortabilitySendsOnlyBeneficiaryIdAndReturnsProtocol() {
+        server.expect(requestTo(BASE_URL + "/operacoes-portabilidade"))
+                .andExpect(method(HttpMethod.POST))
+                // strict comparison: any extra field (installments, account) would fail the test
+                .andExpect(content().json("{\"beneficiarioId\":\"BEN001\"}", true))
+                .andRespond(withStatus(HttpStatus.ACCEPTED)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"protocolo\":\"proto-123\"}"));
+
+        assertThat(centralClient.submitPortability("BEN001")).isEqualTo("proto-123");
+        server.verify();
+    }
+
+    @Test
+    void submitPortabilityServiceUnavailableIsNotATimeout() {
+        server.expect(requestTo(BASE_URL + "/operacoes-portabilidade"))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"erro\":\"Central indisponível no momento (simulado). Tente novamente.\"}"));
+
+        assertThatThrownBy(() -> centralClient.submitPortability("BEN_ERRO"))
+                .isInstanceOfSatisfying(CentralUnavailableException.class,
+                        ex -> assertThat(ex.isOutcomeUncertain()).isFalse());
+    }
+
+    @Test
+    void submitPortabilityTimeoutIsFlaggedAsUncertain() {
+        server.expect(requestTo(BASE_URL + "/operacoes-portabilidade"))
+                .andRespond(withException(new SocketTimeoutException("Read timed out")));
+
+        assertThatThrownBy(() -> centralClient.submitPortability("BEN001"))
+                .isInstanceOfSatisfying(CentralUnavailableException.class,
+                        ex -> assertThat(ex.isOutcomeUncertain()).isTrue());
+    }
+
+    @Test
+    void submitPortabilityConnectionRefusedIsProvenNotProcessed() {
+        server.expect(requestTo(BASE_URL + "/operacoes-portabilidade"))
+                .andRespond(withException(new ConnectException("Connection refused")));
+
+        assertThatThrownBy(() -> centralClient.submitPortability("BEN001"))
+                .isInstanceOfSatisfying(CentralUnavailableException.class,
+                        ex -> assertThat(ex.isOutcomeUncertain()).isFalse());
+    }
+
+    @Test
+    void submitPortabilityConnectionLostMidRequestIsUncertain() {
+        server.expect(requestTo(BASE_URL + "/operacoes-portabilidade"))
+                .andRespond(withException(new IOException("Connection reset")));
+
+        assertThatThrownBy(() -> centralClient.submitPortability("BEN001"))
+                .isInstanceOfSatisfying(CentralUnavailableException.class,
+                        ex -> assertThat(ex.isOutcomeUncertain()).isTrue());
+    }
+
+    @Test
+    void submitPortabilityUnexpectedServerErrorIsUncertain() {
+        server.expect(requestTo(BASE_URL + "/operacoes-portabilidade"))
+                .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
+
+        assertThatThrownBy(() -> centralClient.submitPortability("BEN001"))
+                .isInstanceOfSatisfying(CentralUnavailableException.class,
+                        ex -> assertThat(ex.isOutcomeUncertain()).isTrue());
     }
 
     @Test
