@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: payroll-portability
+  datasource:
+    # Defaults target a local PostgreSQL for development. Override with environment variables.
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:payroll_portability}
+    username: ${DB_USER:payroll}
+    password: ${DB_PASSWORD:payroll}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+server:
+  port: ${SERVER_PORT:8080}
+
+central:
+  base-url: ${CENTRAL_BASE_URL:http://localhost:4000}
+  connect-timeout: 2s
+  read-timeout: 5s

@@ -1,0 +1,25 @@
+# Environment and local configuration
+.env
+.env.*
+!.env.example
+*.local
+application-local.yml
+.claude/settings.local.json
+
+# Backend (Maven)
+backend/target/
+
+# Frontend (Node / Vite)
+node_modules/
+frontend/dist/
+
+# IDEs and OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
