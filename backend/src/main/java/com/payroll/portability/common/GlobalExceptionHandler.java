@@ -90,6 +90,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 "The Central de Convênios returned an unexpected response.");
     }
 
+    /**
+     * Last resort: anything not handled above. The user gets the same error shape as every other failure,
+     * without internal details; the stack trace stays in the log.
+     */
+    @ExceptionHandler(Exception.class)
+    public ProblemDetail handleUnexpected(Exception ex) {
+        log.error("Unexpected error", ex);
+        return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected error",
+                "Something went wrong on our side. Please try again; if it persists, contact support.");
+    }
+
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {

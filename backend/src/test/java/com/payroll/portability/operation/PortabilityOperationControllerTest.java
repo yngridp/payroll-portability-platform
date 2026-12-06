@@ -1,5 +1,7 @@
 package com.payroll.portability.operation;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -61,6 +63,17 @@ class PortabilityOperationControllerTest {
         when(trackingService.getOperation(id)).thenThrow(new OperationNotFoundException(id));
 
         mockMvc.perform(get("/api/portability-operations/" + id)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void unexpectedErrorsAreReturnedAsProblemDetailWithoutInternalDetails() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(trackingService.getOperation(id)).thenThrow(new IllegalStateException("secret internal detail"));
+
+        mockMvc.perform(get("/api/portability-operations/" + id))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.title").value("Unexpected error"))
+                .andExpect(jsonPath("$.detail", not(containsString("secret"))));
     }
 
     @Test

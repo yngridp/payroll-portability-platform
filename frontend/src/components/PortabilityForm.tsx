@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
-import { createOperation, type DestinationAccount, type Operation } from '../api/operations'
+import { createOperation, getOperation, type DestinationAccount, type Operation } from '../api/operations'
 import { ErrorAlert } from './ErrorAlert'
 
 interface PortabilityFormProps {
@@ -61,6 +61,7 @@ export function PortabilityForm({ beneficiaryId, selectedIds, onOperationCreated
       const operation = await createOperation(idempotencyKey, request)
       onOperationCreated(operation)
     } catch (err) {
+      if (await showUncertainOperation(err)) return
       setError(err)
       // The Central failed and the operation is FAILED: this key is closed, only a new attempt can follow.
       setFailedAttempt(err instanceof ApiError && err.properties.operationStatus === 'FAILED')
@@ -68,6 +69,21 @@ export function PortabilityForm({ beneficiaryId, selectedIds, onOperationCreated
       setUncertainAttempt(err instanceof ApiError && err.properties.operationStatus === 'UNCERTAIN')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  /**
+   * The Central may have registered the request (e.g. timeout). The operation exists and keeps the
+   * installments reserved, so it is shown like any other operation instead of as a form error.
+   * Returns false when it cannot be loaded; the caller then shows the original error.
+   */
+  async function showUncertainOperation(err: unknown): Promise<boolean> {
+    if (!(err instanceof ApiError) || err.properties.operationStatus !== 'UNCERTAIN') return false
+    try {
+      onOperationCreated(await getOperation(String(err.properties.operationId)))
+      return true
+    } catch {
+      return false
     }
   }
 
