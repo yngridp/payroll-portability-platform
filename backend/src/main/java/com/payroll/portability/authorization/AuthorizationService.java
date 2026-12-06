@@ -1,0 +1,53 @@
+package com.payroll.portability.authorization;
+
+import com.payroll.portability.central.CentralClient;
+import java.util.Locale;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+
+@Service
+public class AuthorizationService {
+
+    private final BeneficiaryAuthorizationRepository repository;
+    private final CentralClient centralClient;
+
+    public AuthorizationService(BeneficiaryAuthorizationRepository repository, CentralClient centralClient) {
+        this.repository = repository;
+        this.centralClient = centralClient;
+    }
+
+    /**
+     * Registers the beneficiary opt-in. A beneficiary has a single authorization: if one already
+     * exists it is returned as is, without calling the Central again.
+     */
+    public AuthorizationResult authorize(String rawBeneficiaryId) {
+        String beneficiaryId = normalize(rawBeneficiaryId);
+
+        var existing = repository.findByBeneficiaryId(beneficiaryId);
+        if (existing.isPresent()) {
+            return new AuthorizationResult(existing.get(), false);
+        }
+
+        String centralAuthorizationId = centralClient.createAuthorization(beneficiaryId);
+        try {
+            BeneficiaryAuthorization saved = repository.saveAndFlush(
+                    BeneficiaryAuthorization.create(beneficiaryId, centralAuthorizationId));
+            return new AuthorizationResult(saved, true);
+        } catch (DataIntegrityViolationException ex) {
+            // A concurrent request registered the same beneficiary first: keep the stored authorization.
+            return repository.findByBeneficiaryId(beneficiaryId)
+                    .map(authorization -> new AuthorizationResult(authorization, false))
+                    .orElseThrow(() -> ex);
+        }
+    }
+
+    /**
+     * Beneficiary ids are case-insensitive for the user (e.g. "ben001"), but the Central uses upper case.
+     */
+    static String normalize(String beneficiaryId) {
+        return beneficiaryId.trim().toUpperCase(Locale.ROOT);
+    }
+
+    public record AuthorizationResult(BeneficiaryAuthorization authorization, boolean created) {
+    }
+}
