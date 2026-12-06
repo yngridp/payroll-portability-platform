@@ -58,6 +58,39 @@ class PortabilityOperationControllerTest {
     }
 
     @Test
+    void listReturnsTheBeneficiaryOperationsNewestFirst() throws Exception {
+        PortabilityOperation uncertain = operation();
+        uncertain.markUncertain(PortabilityService.CENTRAL_NO_ANSWER_REASON);
+        PortabilityOperation pending = operation();
+        pending.markPending("proto-1");
+        when(trackingService.listByBeneficiary("BEN001")).thenReturn(List.of(uncertain, pending));
+
+        mockMvc.perform(get("/api/portability-operations").param("beneficiaryId", "BEN001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].status").value("UNCERTAIN"))
+                .andExpect(jsonPath("$[1].status").value("PENDING"))
+                .andExpect(jsonPath("$[1].protocol").value("proto-1"));
+    }
+
+    @Test
+    void listReturnsAnEmptyArrayWhenThereAreNoOperations() throws Exception {
+        when(trackingService.listByBeneficiary("BEN009")).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/portability-operations").param("beneficiaryId", "BEN009"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void listRequiresAValidBeneficiaryId() throws Exception {
+        mockMvc.perform(get("/api/portability-operations")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/portability-operations").param("beneficiaryId", "bad id!"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(trackingService);
+    }
+
+    @Test
     void getReturns404WhenOperationDoesNotExist() throws Exception {
         UUID id = UUID.randomUUID();
         when(trackingService.getOperation(id)).thenThrow(new OperationNotFoundException(id));

@@ -118,6 +118,28 @@ class OperationTrackingServiceTest {
     }
 
     @Test
+    void listsOperationsOfTheNormalizedBeneficiaryWithoutCallingTheCentral() {
+        PortabilityOperation newest = pendingOperation();
+        PortabilityOperation older = operationWithStatus(OperationStatus.UNCERTAIN);
+        when(repository.findTop20ByBeneficiaryIdOrderByCreatedAtDesc("BEN001")).thenReturn(List.of(newest, older));
+
+        List<PortabilityOperation> operations = service.listByBeneficiary("  ben001 ");
+
+        assertThat(operations).containsExactly(newest, older);
+        // read-only: PENDING operations are not synchronized and nothing is written
+        assertThat(operations.get(0).getStatus()).isEqualTo(OperationStatus.PENDING);
+        verifyNoInteractions(centralClient);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void listIsEmptyWhenTheBeneficiaryHasNoOperations() {
+        when(repository.findTop20ByBeneficiaryIdOrderByCreatedAtDesc("BEN009")).thenReturn(List.of());
+
+        assertThat(service.listByBeneficiary("BEN009")).isEmpty();
+    }
+
+    @Test
     void operationsThatAreNotPendingAreNotCheckedAtTheCentral() {
         for (OperationStatus status : List.of(OperationStatus.CONFIRMED, OperationStatus.REJECTED,
                 OperationStatus.FAILED, OperationStatus.UNCERTAIN, OperationStatus.REQUESTED)) {

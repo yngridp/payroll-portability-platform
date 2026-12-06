@@ -12,6 +12,9 @@ public interface PortabilityOperationRepository extends JpaRepository<Portabilit
 
     Optional<PortabilityOperation> findByIdempotencyKey(String idempotencyKey);
 
+    /** The most recent operations of a beneficiary, newest first (bounded to keep the response small). */
+    List<PortabilityOperation> findTop20ByBeneficiaryIdOrderByCreatedAtDesc(String beneficiaryId);
+
     /**
      * Installment ids of the beneficiary that belong to operations in the given statuses.
      */

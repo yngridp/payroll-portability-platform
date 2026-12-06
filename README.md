@@ -41,15 +41,23 @@ The backend is organized **by feature** (`authorization/`, `schedule/`, `operati
    selection against the Central schedule, stores the operation, and then submits it to the Central.
 4. **Status tracking.** `GET /api/portability-operations/{id}`. While the operation is `PENDING`, the backend asks the Central
    for the outcome. The UI polls every 2 seconds until the status is final.
+5. **Coming back after a reload.** The browser keeps nothing, so a returning beneficiary types the ID and presses
+   **"Continue with existing authorization"** (no new consent, nothing is registered again and the Central is not called).
+   The UI then reads `GET /api/portability-operations?beneficiaryId=...` and shows one operation again: an unresolved one
+   (`REQUESTED`, `PENDING`, `UNCERTAIN`) if there is any, otherwise the most recent. `PENDING` goes back to the normal
+   polling; `UNCERTAIN` shows the pending-confirmation notice with no new attempt. Restoring is read-only: it never submits
+   anything and never changes reservations.
 
 ### API summary
 
 | Endpoint | Purpose | Main responses |
 |---|---|---|
 | `POST /api/authorizations` | Opt-in | 201 created, 200 already existed, 400 invalid, 503/502 Central error |
+| `GET /api/authorizations/{id}` | Read the existing authorization (read-only, never calls the Central) | 200, 422 not authorized |
 | `GET /api/beneficiaries/{id}/schedule` | Schedule with availability | 200, 422 not authorized, 503/502 |
 | `POST /api/portability-operations` | Request portability (`Idempotency-Key` required) | 202 created, 200 replay, 400, 409 (key reused with other data, or installments not eligible), 503/502 |
 | `GET /api/portability-operations/{id}` | Operation and status | 200, 404 |
+| `GET /api/portability-operations?beneficiaryId=` | The beneficiary's operations, newest first, up to 20 (read-only, no Central call) | 200 (`[]` when none), 400 |
 
 Errors always have the same shape: `{ "title", "status", "detail", ... }` (RFC 7807), with extra fields when useful
 (`operationId`, `operationStatus`, `installmentIds`).
@@ -307,29 +315,34 @@ Because the Central has no idempotency, a retry after an inconclusive answer cou
 
 ## 8. Tests
 
-**Backend: 79 automated tests, 0 failures** (`./mvnw test`).
+**Backend: 88 automated tests, 0 failures** (`./mvnw test`).
 
 | Class | Tests | What it covers |
 |---|---|---|
 | `CentralClientTest` | 22 | Exact body sent to the Central, parsing, `BigDecimal` precision, `204/200/404` status handling, timeout vs. refused connection vs. connection lost, `503` vs. other `5xx`, malformed JSON |
 | `PortabilityServiceTest` | 16 | Idempotency (same key, other data, concurrent key), eligibility, reservation under lock, `FAILED` vs. `UNCERTAIN`, no resubmission |
-| `OperationTrackingServiceTest` | 8 | All status transitions, `404` → `UNCERTAIN`, Central down while tracking |
-| `PortabilityOperationControllerTest` | 14 | HTTP codes, validation messages, `ProblemDetail` fields, unexpected error without internal details |
-| `AuthorizationServiceTest` / `AuthorizationControllerTest` | 4 / 4 | Opt-in, repetition, concurrency, validation |
+| `OperationTrackingServiceTest` | 10 | All status transitions, `404` → `UNCERTAIN`, Central down while tracking, read-only listing (no Central call, no writes) |
+| `PortabilityOperationControllerTest` | 17 | HTTP codes, validation messages, `ProblemDetail` fields, unexpected error without internal details, operations listing |
+| `AuthorizationServiceTest` / `AuthorizationControllerTest` | 6 / 6 | Opt-in, repetition, concurrency, validation, read-only lookup that never calls the Central |
 | `ScheduleServiceTest` / `ScheduleControllerTest` | 4 / 5 | Authorization required, availability rules, unknown status |
 | `PortabilityRequestTest` | 2 | Fingerprint normalization |
 
 **Also verified manually, end to end** with the real simulator and PostgreSQL: confirmation (`BEN001`), rejection (`BEN002`),
 concurrent requests with the same key (one row, one Central call), double click in the UI (one request), simulator restart
 (`404` → `UNCERTAIN`), and a real **read timeout** (a test double that received the request and never answered) showing
-the `UNCERTAIN` operation in the UI with no new attempt offered and the installment still reserved.
+the `UNCERTAIN` operation in the UI with no new attempt offered and the installment still reserved. After a page reload,
+"Continue with existing authorization" restored a `PENDING` operation (which then moved to `CONFIRMED`) and an `UNCERTAIN`
+one, with no new request to the Central. The rule that picks which operation to show (`frontend/src/restoreOperation.ts`)
+was checked with a throwaway Node script, not with a committed test.
 
 ---
 
 ## 9. Known limitations
 
-- **Operations are not recoverable after a page reload.** There is no endpoint to list a beneficiary's operations, so the
-  operation card disappears on reload. The installment still appears as "In portability", but the user cannot see its status.
+- **Restoring after a reload shows one operation only, and needs the beneficiary ID again.** The browser stores nothing, so
+  the user types the ID and presses "Continue with existing authorization". If there are several unresolved operations, the
+  others are visible only as installments marked "In portability". If the operations list cannot be loaded, the screen
+  shows no error for it (the schedule still marks reserved installments).
 - **`UNCERTAIN` has no automatic resolution.** It keeps the installments reserved until someone confirms the result with the Central.
 - **A crash between saving `REQUESTED` and calling the Central** (or between the Central accepting and us saving the protocol)
   leaves an operation in `REQUESTED` without a protocol, with its installments reserved. Nothing recovers it automatically,
@@ -344,12 +357,12 @@ the `UNCERTAIN` operation in the UI with no new attempt offered and the installm
 
 ## 10. What I would do next
 
-1. `GET` endpoint listing a beneficiary's operations, so `PENDING` and `UNCERTAIN` operations can be recovered when the
-   screen is loaded again (the main improvement identified).
-2. Integration tests with Testcontainers (row lock, concurrent keys).
-3. A recovery job for operations stuck in `REQUESTED`, and a way to resolve `UNCERTAIN` operations manually.
-4. Optional items from the challenge: HMAC signing of messages to the Central and an event history per operation.
-5. Scheduled status synchronization instead of on-demand only.
+1. Integration tests with Testcontainers (row lock, concurrent keys).
+2. A recovery job for operations stuck in `REQUESTED`, and a way to resolve `UNCERTAIN` operations manually.
+3. Optional items from the challenge: HMAC signing of messages to the Central and an event history per operation.
+4. Scheduled status synchronization instead of on-demand only.
+5. Remember the beneficiary in the browser (with a "change beneficiary" control) so the screen restores without typing the ID,
+   and an operations list instead of a single restored card.
 6. Frontend tests (React Testing Library) and a `docker-compose` that also runs the backend and frontend.
 
 ---

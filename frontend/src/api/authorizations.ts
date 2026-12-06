@@ -13,3 +13,11 @@ export function createAuthorization(beneficiaryId: string): Promise<Authorizatio
     body: JSON.stringify({ beneficiaryId }),
   })
 }
+
+/**
+ * Looks up the existing authorization of a beneficiary (read-only). Lets a returning beneficiary continue
+ * without registering a new opt-in; fails with "Beneficiary not authorized" when there is none.
+ */
+export function getAuthorization(beneficiaryId: string): Promise<Authorization> {
+  return apiRequest<Authorization>(`/api/authorizations/${encodeURIComponent(beneficiaryId)}`)
+}

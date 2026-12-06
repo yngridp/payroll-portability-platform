@@ -50,3 +50,8 @@ export function createOperation(idempotencyKey: string, request: CreateOperation
 export function getOperation(id: string): Promise<Operation> {
   return apiRequest<Operation>(`/api/portability-operations/${id}`)
 }
+
+/** Operations of a beneficiary, newest first (read-only; used to restore the card after a reload). */
+export function listOperations(beneficiaryId: string): Promise<Operation[]> {
+  return apiRequest<Operation[]>(`/api/portability-operations?beneficiaryId=${encodeURIComponent(beneficiaryId)}`)
+}

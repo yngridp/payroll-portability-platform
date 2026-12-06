@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { createAuthorization, type Authorization } from '../api/authorizations'
+import { createAuthorization, getAuthorization, type Authorization } from '../api/authorizations'
 import { ErrorAlert } from './ErrorAlert'
 
 interface AuthorizationFormProps {
@@ -19,6 +19,19 @@ export function AuthorizationForm({ authorization, onAuthorized }: Authorization
     setError(null)
     try {
       onAuthorized(await createAuthorization(beneficiaryId.trim()))
+    } catch (err) {
+      setError(err)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  /** Returning beneficiary: continues with the stored authorization. No consent and no call to the Central. */
+  async function handleContinue() {
+    setSubmitting(true)
+    setError(null)
+    try {
+      onAuthorized(await getAuthorization(beneficiaryId.trim()))
     } catch (err) {
       setError(err)
     } finally {
@@ -53,13 +66,25 @@ export function AuthorizationForm({ authorization, onAuthorized }: Authorization
           />
           <small>Test IDs: BEN001 (confirmed), BEN002 (rejected), BEN_ERRO (Central error)</small>
         </label>
+        <p className="muted">
+          Already authorized? Enter the ID and continue: your existing authorization and operations are loaded, and
+          nothing is registered again.
+        </p>
+        <button
+          type="button"
+          className="button-secondary"
+          onClick={() => void handleContinue()}
+          disabled={submitting || !beneficiaryId.trim()}
+        >
+          Continue with existing authorization
+        </button>
         <label className="checkbox">
           <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
           <span>The beneficiary authorizes querying their discount schedule and requesting portability.</span>
         </label>
         <ErrorAlert error={error} />
         <button type="submit" disabled={submitting || !consent || !beneficiaryId.trim()}>
-          {submitting ? 'Registering…' : 'Register authorization'}
+          {submitting ? 'Working…' : 'Register new authorization'}
         </button>
       </form>
     </section>

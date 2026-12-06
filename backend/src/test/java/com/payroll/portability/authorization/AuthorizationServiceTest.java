@@ -57,6 +57,29 @@ class AuthorizationServiceTest {
     }
 
     @Test
+    void getAuthorizationReturnsTheStoredOneWithoutCallingCentralOrWriting() {
+        var existing = BeneficiaryAuthorization.create("BEN001", "auth-123");
+        when(repository.findByBeneficiaryId("BEN001")).thenReturn(Optional.of(existing));
+
+        assertThat(service.getAuthorization("  ben001 ")).isSameAs(existing);
+
+        verifyNoInteractions(centralClient);
+        verify(repository, never()).saveAndFlush(any());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void getAuthorizationFailsWhenThereIsNoAuthorizationAndNeverRegistersOne() {
+        when(repository.findByBeneficiaryId("BEN009")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getAuthorization("BEN009"))
+                .isInstanceOf(BeneficiaryNotAuthorizedException.class);
+
+        verifyNoInteractions(centralClient);
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
     void doesNotPersistWhenCentralIsUnavailable() {
         when(repository.findByBeneficiaryId("BEN001")).thenReturn(Optional.empty());
         when(centralClient.createAuthorization("BEN001"))

@@ -4,6 +4,8 @@ import com.payroll.portability.central.CentralClient;
 import com.payroll.portability.central.CentralIntegrationException;
 import com.payroll.portability.central.CentralUnavailableException;
 import com.payroll.portability.central.PortabilityStatusResult;
+import com.payroll.portability.common.BeneficiaryIds;
+import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,6 +40,15 @@ public class OperationTrackingService {
             return operation; // final or not yet submitted: nothing to ask the Central
         }
         return synchronize(operation);
+    }
+
+    /**
+     * Read-only: lists the beneficiary's operations as stored, newest first. It does not ask the Central
+     * and never creates or changes anything, so it is safe to call whenever the screen is loaded; the status
+     * of a PENDING operation is refreshed by {@link #getOperation(UUID)}.
+     */
+    public List<PortabilityOperation> listByBeneficiary(String rawBeneficiaryId) {
+        return repository.findTop20ByBeneficiaryIdOrderByCreatedAtDesc(BeneficiaryIds.normalize(rawBeneficiaryId));
     }
 
     private PortabilityOperation synchronize(PortabilityOperation operation) {

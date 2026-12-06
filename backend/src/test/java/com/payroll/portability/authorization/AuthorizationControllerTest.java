@@ -1,6 +1,7 @@
 package com.payroll.portability.authorization;
 
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -45,6 +46,26 @@ class AuthorizationControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"beneficiaryId\":\"BEN001\"}"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void getReturnsTheExistingAuthorization() throws Exception {
+        when(authorizationService.getAuthorization("BEN001"))
+                .thenReturn(BeneficiaryAuthorization.create("BEN001", "auth-123"));
+
+        mockMvc.perform(get("/api/authorizations/BEN001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.beneficiaryId").value("BEN001"))
+                .andExpect(jsonPath("$.centralAuthorizationId").value("auth-123"));
+    }
+
+    @Test
+    void getReturns422WhenBeneficiaryHasNotAuthorizedYet() throws Exception {
+        when(authorizationService.getAuthorization("BEN009")).thenThrow(new BeneficiaryNotAuthorizedException("BEN009"));
+
+        mockMvc.perform(get("/api/authorizations/BEN009"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.title").value("Beneficiary not authorized"));
     }
 
     @Test

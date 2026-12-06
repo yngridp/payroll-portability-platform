@@ -42,6 +42,16 @@ public class AuthorizationService {
     }
 
     /**
+     * Read-only: returns the stored authorization. Never calls the Central and never creates anything, so it
+     * lets a returning beneficiary continue without a new opt-in.
+     *
+     * @throws BeneficiaryNotAuthorizedException when there is no authorization for the beneficiary
+     */
+    public BeneficiaryAuthorization getAuthorization(String rawBeneficiaryId) {
+        return requireAuthorization(BeneficiaryIds.normalize(rawBeneficiaryId));
+    }
+
+    /**
      * Guards features that require the beneficiary opt-in.
      *
      * @throws BeneficiaryNotAuthorizedException when there is no authorization for the beneficiary

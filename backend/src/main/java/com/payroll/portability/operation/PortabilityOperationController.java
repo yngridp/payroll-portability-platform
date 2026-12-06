@@ -4,7 +4,10 @@ import com.payroll.portability.operation.dto.CreatePortabilityRequest;
 import com.payroll.portability.operation.dto.OperationResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.util.List;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import java.util.UUID;
@@ -29,6 +32,17 @@ public class PortabilityOperationController {
                                           OperationTrackingService trackingService) {
         this.portabilityService = portabilityService;
         this.trackingService = trackingService;
+    }
+
+    /**
+     * Operations of a beneficiary, newest first (empty list when there are none). Used to restore the
+     * tracking card after the page is reloaded. Read-only.
+     */
+    @GetMapping
+    public List<OperationResponse> listOperations(
+            @RequestParam @NotBlank @Pattern(regexp = "^\\s*[A-Za-z0-9_-]{1,50}\\s*$",
+                    message = "must have up to 50 letters, digits, '_' or '-'") String beneficiaryId) {
+        return trackingService.listByBeneficiary(beneficiaryId).stream().map(OperationResponse::from).toList();
     }
 
     /** Returns the operation; while it is PENDING the status is refreshed from the Central first. */

@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react'
 import type { Authorization } from './api/authorizations'
-import type { Operation } from './api/operations'
+import { listOperations, type Operation } from './api/operations'
 import type { Installment } from './api/schedule'
 import { AuthorizationForm } from './components/AuthorizationForm'
 import { OperationSummary } from './components/OperationSummary'
 import { PortabilityForm } from './components/PortabilityForm'
 import { ScheduleTable } from './components/ScheduleTable'
+import { pickOperationToRestore } from './restoreOperation'
 
 function App() {
   const [authorization, setAuthorization] = useState<Authorization | null>(null)
@@ -19,6 +20,19 @@ function App() {
     setSelectedInstallmentIds([])
     setOperation(null)
     setAuthorization(newAuthorization)
+    void restoreOperation(newAuthorization.beneficiaryId)
+  }
+
+  // After a reload the card is gone, but the operations are still stored: load them again (read-only).
+  // A failure here is not shown: the schedule still marks reserved installments as "In portability".
+  async function restoreOperation(beneficiaryId: string) {
+    try {
+      const restored = pickOperationToRestore(await listOperations(beneficiaryId))
+      // Do not replace an operation the user has already created in the meantime.
+      if (restored) setOperation((current) => current ?? restored)
+    } catch {
+      // intentionally ignored, see above
+    }
   }
 
   // Keeps only selections that still exist and are still eligible after a (re)load of the schedule.
