@@ -85,7 +85,7 @@ No dependency was added without a concrete use.
 
 The application does **not** depend on Docker. Docker is only an optional shortcut for the database (section 3.2).
 
-**Requirements:** Java 17, Node.js 20+, PostgreSQL 14+.
+**Requirements:** Java 17, Node.js 20.19+ or 22.12+ (required by Vite 8), PostgreSQL 14+.
 
 **Shell:** the commands below are written for **Git Bash** (the Bash terminal integrated in IntelliJ IDEA and VS Code on
 Windows); they also work on Linux and macOS. Every terminal starts in the **project root** (the folder that contains
@@ -100,9 +100,16 @@ Windows); they also work on Linux and macOS. Every terminal starts in the **proj
    CREATE DATABASE payroll_portability OWNER payroll;
    ```
 
-   These are example development values. The backend reads `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`
-   and `CENTRAL_BASE_URL` from the environment (see `.env.example`); the defaults match the values above.
+   These are example development values. The backend reads `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`,
+   `CENTRAL_BASE_URL` and `SERVER_PORT` from the environment; the defaults match the values above (`SERVER_PORT` defaults to
+   `8080`; if you change it, also change the `/api` proxy target in `frontend/vite.config.ts`).
+
    Flyway creates the tables on the first start.
+
+   `.env.example` only lists the database and `CENTRAL_BASE_URL` variables with reference values. **Spring Boot does not load
+   it automatically**: the file is not read by the backend, so to override a default you must export the variable in the
+   terminal that starts the backend (for example `DB_PORT=5433 ./mvnw spring-boot:run`, as in section 3.2). With the defaults,
+   nothing needs to be exported.
 
 2. **Start the three processes, each one in its own terminal** (three separate terminal tabs, all left running):
 
