@@ -373,7 +373,7 @@ Because the Central has no idempotency, a retry after an inconclusive answer cou
 | `BEN001` | Authorization, schedule with two installments, selection, portability request, confirmation after about 5 seconds | Validated |
 | `BEN002` | Authorization, installment `P010`, portability request, rejection by business rule ("limite de margem consignável"); a rejection does **not** mean the authorization was denied, and the installment is released | Validated |
 | `BEN_ERRO` | Authorization and an empty schedule ("Nenhuma parcela futura encontrada") | Validated |
-| Central unavailable | Simulator stopped: the screen shows the "Central indisponível" error (HTTP 503 handled by the backend and translated by the frontend) | Validated |
+| Central unavailable (connection failure) | Simulator stopped after loading the schedule: **Atualizar** shows the "Central indisponível" error (connection refused, answered by the backend with HTTP 503 and translated by the frontend). This is **not** the `503` the simulator returns for `BEN_ERRO` | Validated |
 
 **Also verified manually, end to end** with the real simulator and PostgreSQL: confirmation (`BEN001`), rejection (`BEN002`),
 concurrent requests with the same key (one row, one Central call), double click in the UI (one request), simulator restart
@@ -399,7 +399,7 @@ was checked with a throwaway Node script, not with a committed test.
 - **Status is synchronized on demand** (when the client reads it), not by a background job.
 - **The row lock was validated manually**, not by an automated test against a real PostgreSQL (no Testcontainers).
 - **No automated frontend tests**; the UI was validated manually, plus type check and lint.
-- **`BEN_ERRO` cannot be reached from the UI**: its schedule is empty, so a portability request stops at validation. The `503` handling is covered by automated tests (including `CentralUnavailableIntegrationTest`), the raw simulator response can be reproduced with the `curl` in section 3.1, and the same "Central indisponível" screen can be seen by stopping the simulator.
+- **`BEN_ERRO` cannot demonstrate its simulator-provided `503` through the normal UI flow.** Its schedule endpoint returns HTTP `200` with an empty list, while the simulator returns HTTP `503` only when a portability request is submitted. Since the backend validates installments against the schedule before submitting, the normal UI flow stops at validation (an invented installment gets `409`, and the Central is not called). The simulator-provided `503` is covered by automated backend tests (`CentralClientTest`, `CentralUnavailableIntegrationTest`) and can be reproduced directly with the `curl` in section 3.1. Separately, the UI's "Central indisponível" message was verified manually by stopping the simulator, which is a connection failure (not that `503`); on a portability request the backend handles it as `FAILED`.
 - **No authentication or authorization of API callers**; out of the challenge scope.
 - **Docker covers only the database**; there are no Dockerfiles for the backend or the frontend.
 
