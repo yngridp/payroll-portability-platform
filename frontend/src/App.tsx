@@ -84,7 +84,7 @@ function App() {
           </svg>
         </span>
         <div>
-          <h1>Plataforma de Portabilidade da Folha de Pagamento</h1>
+          <h1>Plataforma de Portabilidade de Convênios de Desconto em Folha</h1>
           <p>Solicite a portabilidade de parcelas de consignado em folha para um novo credor.</p>
         </div>
       </header>
