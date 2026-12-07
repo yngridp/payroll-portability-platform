@@ -1,4 +1,4 @@
-# Payroll Portability Platform
+# Plataforma de Portabilidade de Convênios de Desconto em Folha
 
 A small platform that acts as the **new creditor** in the portability of payroll-deduction agreements. The beneficiary
 authorizes the platform (opt-in), the platform reads the beneficiary's discount schedule at the **Central de Convênios**,
