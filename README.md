@@ -42,7 +42,7 @@ The backend is organized **by feature** (`authorization/`, `schedule/`, `operati
 4. **Status tracking.** `GET /api/portability-operations/{id}`. While the operation is `PENDING`, the backend asks the Central
    for the outcome. The UI polls every 2 seconds until the status is final.
 5. **Coming back after a reload.** The browser keeps nothing, so a returning beneficiary types the ID and presses
-   **"Continue with existing authorization"** (no new consent, nothing is registered again and the Central is not called).
+   **"Continuar com a autorização existente"** ("Continue with existing authorization") (no new consent, nothing is registered again and the Central is not called).
    The UI then reads `GET /api/portability-operations?beneficiaryId=...` and shows one operation again: an unresolved one
    (`REQUESTED`, `PENDING`, `UNCERTAIN`) if there is any, otherwise the most recent. `PENDING` goes back to the normal
    polling; `UNCERTAIN` shows the pending-confirmation notice with no new attempt. Restoring is read-only: it never submits
@@ -135,9 +135,47 @@ Windows); they also work on Linux and macOS. Every terminal starts in the **proj
 |---|---|
 | `BEN001` | Installments `P001`, `P002`; portability is **confirmed** about 5 seconds after the request |
 | `BEN002` | Installment `P010`; portability is **rejected** ("limite de margem consignável") |
-| `BEN_ERRO` | The Central answers 503 to portability requests (it has an empty schedule, see limitations) |
+| `BEN_ERRO` | Authorized normally; its schedule is **empty**. The Central answers 503 only to portability requests, which cannot be reached from the UI (see limitations) |
 
-To see the "Central unavailable" behaviour, stop the simulator and try to register an authorization or request a portability.
+To see the "Central unavailable" behaviour, authorize `BEN001` or `BEN002`, **stop the simulator** (Ctrl+C in its terminal) and press
+**Atualizar** on the discount schedule (or request a portability). The screen shows "Central indisponível". Start the simulator
+again with `node simulator/mock-central.js` (from the project root) or `node mock-central.js` (from `simulator/`).
+
+**Seeing the `BEN_ERRO` scenario.** In `simulator/mock-central.js`, `BEN_ERRO` is only special for the portability request
+(`POST /operacoes-portabilidade`). With the simulator running, call it directly (Git Bash):
+
+```bash
+curl -i -X POST http://localhost:4000/operacoes-portabilidade \
+  -H "Content-Type: application/json" \
+  -d '{"beneficiarioId":"BEN_ERRO"}'
+```
+
+The simulator answers `HTTP/1.1 503 Service Unavailable` with `{"erro":"Central indisponível no momento (simulado). Tente novamente."}`.
+
+- **Why the screen never shows it:** for `BEN_ERRO` the simulator's schedule (`GET /beneficiarios/BEN_ERRO/agenda`) is an empty
+  list, so there is no installment to select and the portability request is never sent. The backend also refuses to send one:
+  it only accepts installments that exist in the Central schedule, so requesting an invented installment for `BEN_ERRO` returns
+  `409` without calling the Central.
+- **This is not the same as stopping the simulator.** Stopping it tests an unreachable Central (connection refused, on any
+  call). The `503` above is the Central answering, and only to the portability request; the backend marks that operation `FAILED`.
+  Both paths are covered by automated tests (`CentralClientTest`, `CentralUnavailableIntegrationTest`).
+
+**Running the scenarios again.** Stopping and restarting every process does **not** give a clean slate:
+
+- **PostgreSQL keeps its data.** Authorizations and operations survive restarts. After `BEN001` is confirmed, `P001` and `P002`
+  stay reserved ("Em portabilidade") and cannot be requested again; the schedule then shows "Nenhuma parcela disponível".
+  `BEN002` can be repeated as many times as you like, because a rejection releases its installment.
+- **The simulator keeps its operations in memory.** Restarting it forgets every protocol: an operation still `PENDING` becomes
+  `UNCERTAIN` (`404` from the Central) the next time it is read.
+
+To start over, empty the tables with the backend stopped (database `payroll_portability`, user `payroll`):
+
+```sql
+TRUNCATE portability_operation_installment, portability_operation, beneficiary_authorization RESTART IDENTITY CASCADE;
+```
+
+With the Docker database, `docker compose down -v` followed by `docker compose up -d` does the same (Flyway recreates the tables
+on the next backend start).
 
 ### 3.2 Running with Docker (optional alternative)
 
@@ -315,7 +353,7 @@ Because the Central has no idempotency, a retry after an inconclusive answer cou
 
 ## 8. Tests
 
-**Backend: 88 automated tests, 0 failures** (`./mvnw test`).
+**Backend: 90 automated tests, 0 failures** (`./mvnw test`).
 
 | Class | Tests | What it covers |
 |---|---|---|
@@ -325,13 +363,23 @@ Because the Central has no idempotency, a retry after an inconclusive answer cou
 | `PortabilityOperationControllerTest` | 17 | HTTP codes, validation messages, `ProblemDetail` fields, unexpected error without internal details, operations listing |
 | `AuthorizationServiceTest` / `AuthorizationControllerTest` | 6 / 6 | Opt-in, repetition, concurrency, validation, read-only lookup that never calls the Central |
 | `ScheduleServiceTest` / `ScheduleControllerTest` | 4 / 5 | Authorization required, availability rules, unknown status |
+| `CentralUnavailableIntegrationTest` | 2 | Real `CentralClient` + services against a local HTTP stub of the simulator (database faked): `503` on submission → `FAILED`, installments released, one call only, same key does not resubmit; `BEN_ERRO` empty schedule + invented installment → `409`, Central never called |
 | `PortabilityRequestTest` | 2 | Fingerprint normalization |
+
+**Manual scenarios with the provided simulator** (UI in Portuguese):
+
+| Scenario | What was checked | Result |
+|---|---|---|
+| `BEN001` | Authorization, schedule with two installments, selection, portability request, confirmation after about 5 seconds | Validated |
+| `BEN002` | Authorization, installment `P010`, portability request, rejection by business rule ("limite de margem consignável"); a rejection does **not** mean the authorization was denied, and the installment is released | Validated |
+| `BEN_ERRO` | Authorization and an empty schedule ("Nenhuma parcela futura encontrada") | Validated |
+| Central unavailable | Simulator stopped: the screen shows the "Central indisponível" error (HTTP 503 handled by the backend and translated by the frontend) | Validated |
 
 **Also verified manually, end to end** with the real simulator and PostgreSQL: confirmation (`BEN001`), rejection (`BEN002`),
 concurrent requests with the same key (one row, one Central call), double click in the UI (one request), simulator restart
 (`404` → `UNCERTAIN`), and a real **read timeout** (a test double that received the request and never answered) showing
 the `UNCERTAIN` operation in the UI with no new attempt offered and the installment still reserved. After a page reload,
-"Continue with existing authorization" restored a `PENDING` operation (which then moved to `CONFIRMED`) and an `UNCERTAIN`
+"Continuar com a autorização existente" restored a `PENDING` operation (which then moved to `CONFIRMED`) and an `UNCERTAIN`
 one, with no new request to the Central. The rule that picks which operation to show (`frontend/src/restoreOperation.ts`)
 was checked with a throwaway Node script, not with a committed test.
 
@@ -340,7 +388,7 @@ was checked with a throwaway Node script, not with a committed test.
 ## 9. Known limitations
 
 - **Restoring after a reload shows one operation only, and needs the beneficiary ID again.** The browser stores nothing, so
-  the user types the ID and presses "Continue with existing authorization". If there are several unresolved operations, the
+  the user types the ID and presses "Continuar com a autorização existente". If there are several unresolved operations, the
   others are visible only as installments marked "Em portabilidade". If the operations list cannot be loaded, the screen
   shows no error for it (the schedule still marks reserved installments).
 - **`UNCERTAIN` has no automatic resolution.** It keeps the installments reserved until someone confirms the result with the Central.
@@ -351,7 +399,7 @@ was checked with a throwaway Node script, not with a committed test.
 - **Status is synchronized on demand** (when the client reads it), not by a background job.
 - **The row lock was validated manually**, not by an automated test against a real PostgreSQL (no Testcontainers).
 - **No automated frontend tests**; the UI was validated manually, plus type check and lint.
-- **`BEN_ERRO` cannot be reached from the UI**: its schedule is empty, so a portability request stops at validation. The `503` handling is covered by automated tests, and can be seen in the UI by stopping the simulator.
+- **`BEN_ERRO` cannot be reached from the UI**: its schedule is empty, so a portability request stops at validation. The `503` handling is covered by automated tests (including `CentralUnavailableIntegrationTest`), the raw simulator response can be reproduced with the `curl` in section 3.1, and the same "Central indisponível" screen can be seen by stopping the simulator.
 - **No authentication or authorization of API callers**; out of the challenge scope.
 - **Docker covers only the database**; there are no Dockerfiles for the backend or the frontend.
 
