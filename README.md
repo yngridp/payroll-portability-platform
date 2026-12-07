@@ -301,7 +301,7 @@ Because the Central has no idempotency, a retry after an inconclusive answer cou
 > operation was processed.
 
 - **Same key after a failure** returns the stored operation without calling the Central. A new attempt after `FAILED` needs
-  an explicit user action ("Start a new attempt"), which creates a new key. After `UNCERTAIN` the UI shows the operation as
+  an explicit user action ("Iniciar nova tentativa", in the Portuguese UI), which creates a new key. After `UNCERTAIN` the UI shows the operation as
   "Outcome uncertain / pending confirmation" and does **not** offer a new attempt; a new key on the same installments gets `409`.
 - **Status tracking:** `204` keeps the operation `PENDING`; `200` moves it to `CONFIRMED` or `REJECTED`. A `404` for a protocol
   the Central itself gave us means it **lost** the operation (for example, the simulator restarted), so the operation becomes
@@ -341,7 +341,7 @@ was checked with a throwaway Node script, not with a committed test.
 
 - **Restoring after a reload shows one operation only, and needs the beneficiary ID again.** The browser stores nothing, so
   the user types the ID and presses "Continue with existing authorization". If there are several unresolved operations, the
-  others are visible only as installments marked "In portability". If the operations list cannot be loaded, the screen
+  others are visible only as installments marked "Em portabilidade". If the operations list cannot be loaded, the screen
   shows no error for it (the schedule still marks reserved installments).
 - **`UNCERTAIN` has no automatic resolution.** It keeps the installments reserved until someone confirms the result with the Central.
 - **A crash between saving `REQUESTED` and calling the Central** (or between the Central accepting and us saving the protocol)
