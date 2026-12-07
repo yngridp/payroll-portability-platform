@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Authorization } from './api/authorizations'
 import { listOperations, type Operation } from './api/operations'
 import type { Installment } from './api/schedule'
@@ -6,6 +6,7 @@ import { AuthorizationForm } from './components/AuthorizationForm'
 import { OperationSummary } from './components/OperationSummary'
 import { PortabilityForm } from './components/PortabilityForm'
 import { ScheduleTable } from './components/ScheduleTable'
+import { Stepper } from './components/Stepper'
 import { pickOperationToRestore } from './restoreOperation'
 
 function App() {
@@ -63,41 +64,73 @@ function App() {
     setScheduleVersion((version) => version + 1)
   }
 
+  const showAside = authorization !== null && (operation !== null || selectedInstallmentIds.length > 0)
+
+  // On narrow screens the side panel is stacked below the table: bring a new operation into view.
+  const asideRef = useRef<HTMLElement>(null)
+  const operationId = operation?.id
+  useEffect(() => {
+    if (operationId && window.matchMedia('(max-width: 859px)').matches) {
+      asideRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [operationId])
+
   return (
     <main className="app">
       <header className="app-header">
-        <h1>Payroll Portability Platform</h1>
-        <p>Request the portability of payroll deduction installments to a new creditor.</p>
+        <span className="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" />
+          </svg>
+        </span>
+        <div>
+          <h1>Plataforma de Portabilidade da Folha de Pagamento</h1>
+          <p>Solicite a portabilidade de parcelas de consignado em folha para um novo credor.</p>
+        </div>
       </header>
 
-      <AuthorizationForm authorization={authorization} onAuthorized={handleAuthorized} />
+      <Stepper
+        authorized={authorization !== null}
+        hasSelection={selectedInstallmentIds.length > 0}
+        hasOperation={operation !== null}
+      />
 
-      {authorization && (
-        <ScheduleTable
-          key={`${authorization.beneficiaryId}-${scheduleVersion}`}
-          beneficiaryId={authorization.beneficiaryId}
-          selectedIds={selectedInstallmentIds}
-          onSelectionChange={setSelectedInstallmentIds}
-          onInstallmentsLoaded={handleInstallmentsLoaded}
-          selectionDisabled={operation !== null}
-        />
-      )}
+      <div className={showAside ? 'layout layout-with-aside' : 'layout'}>
+        <div className="layout-main">
+          <AuthorizationForm authorization={authorization} onAuthorized={handleAuthorized} />
 
-      {authorization && operation && (
-        <OperationSummary
-          operation={operation}
-          onOperationUpdated={handleOperationUpdated}
-          onNewRequest={handleNewRequest}
-        />
-      )}
+          {authorization && (
+            <ScheduleTable
+              key={`${authorization.beneficiaryId}-${scheduleVersion}`}
+              beneficiaryId={authorization.beneficiaryId}
+              selectedIds={selectedInstallmentIds}
+              onSelectionChange={setSelectedInstallmentIds}
+              onInstallmentsLoaded={handleInstallmentsLoaded}
+              selectionDisabled={operation !== null}
+            />
+          )}
+        </div>
 
-      {authorization && !operation && selectedInstallmentIds.length > 0 && (
-        <PortabilityForm
-          beneficiaryId={authorization.beneficiaryId}
-          selectedIds={selectedInstallmentIds}
-          onOperationCreated={handleOperationCreated}
-        />
-      )}
+        {showAside && (
+          <aside className="layout-aside" ref={asideRef}>
+            {authorization && operation && (
+              <OperationSummary
+                operation={operation}
+                onOperationUpdated={handleOperationUpdated}
+                onNewRequest={handleNewRequest}
+              />
+            )}
+
+            {authorization && !operation && selectedInstallmentIds.length > 0 && (
+              <PortabilityForm
+                beneficiaryId={authorization.beneficiaryId}
+                selectedIds={selectedInstallmentIds}
+                onOperationCreated={handleOperationCreated}
+              />
+            )}
+          </aside>
+        )}
+      </div>
     </main>
   )
 }
