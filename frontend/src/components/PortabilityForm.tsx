@@ -94,68 +94,88 @@ export function PortabilityForm({ beneficiaryId, selectedIds, onOperationCreated
   }
 
   return (
-    <section className="card">
-      <h2>3. Request portability</h2>
+    <section className="card card-emphasis">
+      <div className="card-header">
+        <h2 className="card-title">
+          <span className="step-number">3</span>Solicitar portabilidade
+        </h2>
+      </div>
       <form className="form" onSubmit={handleSubmit}>
-        <p className="muted">
-          {selectedIds.length} installment(s) selected: {[...selectedIds].sort().join(', ')}
-        </p>
+        <div className="summary-box">
+          <span className="label">{selectedIds.length} parcela(s) selecionada(s)</span>
+          <ul className="chips">
+            {[...selectedIds].sort().map((id) => (
+              <li key={id} className="chip">
+                {id}
+              </li>
+            ))}
+          </ul>
+        </div>
         <fieldset className="account-fields" disabled={submitting || failedAttempt || uncertainAttempt}>
-          <legend>Destination account</legend>
-          <label className="field">
-            <span>Bank code</span>
+          <legend>Conta de destino</legend>
+          <label className="field field-wide">
+            <span>Código do banco</span>
             <input
               value={account.bankCode}
               onChange={(event) => updateAccount('bankCode', event.target.value)}
               placeholder="001"
               inputMode="numeric"
               pattern="\d{3}"
-              title="3 digits"
+              title="3 dígitos"
               maxLength={3}
               required
             />
+            <small>3 dígitos</small>
           </label>
           <label className="field">
-            <span>Branch</span>
+            <span>Agência</span>
             <input
               value={account.branch}
               onChange={(event) => updateAccount('branch', event.target.value)}
               placeholder="1234"
               inputMode="numeric"
               pattern="\d{4}"
-              title="4 digits"
+              title="4 dígitos"
               maxLength={4}
               required
             />
+            <small>4 dígitos</small>
           </label>
           <label className="field">
-            <span>Account number</span>
+            <span>Número da conta</span>
             <input
               value={account.accountNumber}
               onChange={(event) => updateAccount('accountNumber', event.target.value)}
               placeholder="12345-6"
               pattern="\d{1,12}(-[0-9Xx])?"
-              title="Up to 12 digits and an optional check digit, e.g. 12345-6"
+              title="Até 12 dígitos e dígito verificador opcional, ex.: 12345-6"
               maxLength={14}
               required
             />
+            <small>Dígitos, com dígito verificador opcional</small>
           </label>
         </fieldset>
 
         <ErrorAlert error={error} />
 
         {uncertainAttempt ? (
-          <p className="muted">
-            The installments stay reserved because the Central may have registered this request. Do not retry; confirm
-            the outcome with the Central.
-          </p>
+          <div className="alert alert-uncertain" role="status">
+            <div className="alert-body">
+              <strong>Resultado incerto</strong>
+              <span>
+                As parcelas permanecem reservadas porque a Central pode ter registrado esta solicitação. Não tente
+                novamente; confirme o resultado com a Central.
+              </span>
+            </div>
+          </div>
         ) : failedAttempt ? (
           <button type="button" onClick={startNewAttempt}>
-            Start a new attempt
+            Iniciar nova tentativa
           </button>
         ) : (
-          <button type="submit" disabled={submitting || selectedIds.length === 0}>
-            {submitting ? 'Sending request…' : 'Request portability'}
+          <button type="submit" className="button-block" disabled={submitting || selectedIds.length === 0}>
+            {submitting && <span className="spinner" aria-hidden="true" />}
+            <span>{submitting ? 'Enviando solicitação…' : 'Solicitar portabilidade'}</span>
           </button>
         )}
       </form>
